@@ -23,12 +23,13 @@ action, pass `combine_categories = false` to [`plot_results`](@ref) so the raw
 # Usage
 
 ```julia
-results = Dict("ActivePowerVariable__HydroDispatch" => df)  # Dict{String, DataFrame}
-plot_results(results; combine_categories = false)                                # default: label_short
-plot_results(results; combine_categories = false, label_fn = label_component)
-plot_results(results; combine_categories = false, label_fn = label_acronym)
-plot_results(results; combine_categories = false, label_fn = label_truncate(20))
-plot_results(results; combine_categories = false, label_fn = s -> s)             # full labels
+# `df` has a `DateTime` column and a `HydroDispatch` column.
+results = Dict("ActivePowerVariable" => df)
+plot_results(results; combine_categories = false)                                # default: "APV: HydroDispatch"
+plot_results(results; combine_categories = false, label_fn = label_component)    # "HydroDispatch"
+plot_results(results; combine_categories = false, label_fn = label_acronym)      # "APV__HD"
+plot_results(results; combine_categories = false, label_fn = label_truncate(20)) # "ActivePowerVariable_…"
+plot_results(results; combine_categories = false, label_fn = s -> s)             # "ActivePowerVariable__HydroDispatch"
 ```
 """
 
