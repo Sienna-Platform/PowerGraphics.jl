@@ -17,36 +17,40 @@ using PowerAnalytics
 If neither backend is loaded, `PowerGraphics` prints a warning at load time and plotting
 functions throw an `ArgumentError` when called.
 
-## API selects the backend
+## Pick the backend per plot
 
-Choose the function name to choose the backend:
-
-  - Unsuffixed functions (e.g. [`plot_powerdata`](@ref), [`plot_fuel`](@ref),
-    [`plot_demand`](@ref), [`plot_dataframe`](@ref)) use **CairoMakie**
-  - `*_plotly` variants (e.g. [`plot_powerdata_plotly`](@ref), [`plot_fuel_plotly`](@ref))
-    use **PlotlyLight**
+Every `plot_*` function takes a `backend` key word, defaulting to
+[`CairoMakieBackend`](@ref)`()`. Pass [`PlotlyLightBackend`](@ref)`()` to render
+interactive HTML instead.
 
 ```julia
-# where `gen` is a PowerAnalytics.PowerData from get_generation_data(res)
-plot_powerdata(gen)           # CairoMakie
-plot_powerdata_plotly(gen)    # PlotlyLight
+plot_fuel(res)                                   # CairoMakie (default)
+plot_fuel(res; backend = PlotlyLightBackend())   # PlotlyLight
+
+# The same key word works for every plot function and its `!` form:
+plot_demand(res; backend = PlotlyLightBackend())
+plot_dataframe!(p, df, time_range; backend = PlotlyLightBackend())
 ```
 
-Mutating `!` forms ([`plot_powerdata!`](@ref), [`plot_fuel!`](@ref), …) overlay series onto
-an existing plot handle from the same backend family.
+Mutating `!` forms ([`plot_results!`](@ref), [`plot_fuel!`](@ref), …) overlay series onto
+an existing plot handle created with the same backend.
+
+The `*_plotly` functions are deprecated; use `backend = PlotlyLightBackend()` instead.
+
+The backends do not render identically; see [Backend Differences](@ref).
 
 ## Saving plots
 
-Use [`save_plot`](@ref) (or the `save` / `format` kwargs on plot calls):
+Use [`save_plot`](@ref) (or the `save` / `format` key words on plot calls):
 
-  - CairoMakie: `"png"`, `"pdf"`, `"svg"`
-  - PlotlyLight: `"html"` (other extensions are written as `.html` with a warning)
+  - CairoMakie: `"png"` (default), `"pdf"`, `"svg"`
+  - PlotlyLight: `"html"` (default; other extensions are written as `.html` with a warning)
 
 ```julia
 p = plot_fuel(res)
 save_plot(p, "fuel.png")
 
-p = plot_fuel_plotly(res)
+p = plot_fuel(res; backend = PlotlyLightBackend())
 save_plot(p, "fuel.html")
 ```
 
@@ -63,7 +67,7 @@ report(
     out_path,
     template;
     doctype = "md2pdf",
-    backend = PowerGraphics.CairoMakieBackend(),
+    backend = CairoMakieBackend(),
 )
 ```
 

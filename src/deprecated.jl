@@ -55,8 +55,9 @@ Makes a plot from a `PowerAnalytics.PowerData` object by forwarding its `data`
 and `time` fields to the [`plot_results`](@ref) pipeline; accepts the same key
 words as [`plot_results`](@ref).
 
-# Accepted Key Words
-$(_BACKEND_KWARG)
+# Keyword Arguments
+- `backend::PlottingBackend = CairoMakieBackend()`: [`CairoMakieBackend`](@ref)`()` or
+  [`PlotlyLightBackend`](@ref)`()`; the matching package must be loaded
 """
 function plot_powerdata(
     powerdata::PA.PowerData;
@@ -78,8 +79,9 @@ Makes a plot from a `PowerAnalytics.PowerData` object onto an existing plot
 handle by forwarding its `data` and `time` fields to the [`plot_results!`](@ref)
 pipeline; accepts the same key words as [`plot_results!`](@ref).
 
-# Accepted Key Words
-$(_BACKEND_KWARG)
+# Keyword Arguments
+- `backend::PlottingBackend = CairoMakieBackend()`: [`CairoMakieBackend`](@ref)`()` or
+  [`PlotlyLightBackend`](@ref)`()`; the matching package must be loaded
 """
 function plot_powerdata!(
     p,

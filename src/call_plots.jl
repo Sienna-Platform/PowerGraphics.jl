@@ -2,24 +2,6 @@ function popkwargs(kwargs, kwarg)
     return Dict{Symbol, Any}((k, v) for (k, v) in kwargs if k ≠ kwarg)
 end
 
-# Key words shared by every public plot function, interpolated into their docstrings.
-const _COMMON_PLOT_KWARGS = """
-- `set_display::Bool = true`: set to false to prevent the plots from displaying
-- `save::String`: directory to save the plot in, as `<title>.<format>` (`dataframe.<format>` when untitled)
-- `format::String`: file extension for saved plots; defaults to `"png"` for the CairoMakie backend and `"html"` for the PlotlyLight backend. CairoMakie supports `"png"`, `"pdf"`, `"svg"`; PlotlyLight only supports `"html"` (other values are written as `.html` with a warning).
-- `seriescolor::Array`: Set different colors for the plots
-- `stack::Bool = false`: stack plot traces; `true` by default for `plot_fuel`
-- `bar::Bool` : create bar plot
-- `nofill::Bool = !bar && !stack`: draw traces without an area fill
-- `stair::Bool`: Make a stair plot instead of a stack plot
-- `label_fn::Function = label_short`: function applied to legend labels (typically the raw `Variable__Component` strings produced by PowerAnalytics). Built-in options: `label_short`, `label_component`, `label_variable`, `label_acronym`, `label_first_word`, `label_truncate(n)`.
-- `legend_position::Symbol = :right`: legend placement, `:right` or `:bottom`
-- `legend_font_size::Number`: override the legend label font size
-- `palette`: color palette from [`load_palette`](@ref)"""
-
-const _BACKEND_KWARG = """
-- `backend::PlottingBackend = CairoMakieBackend()`: plotting backend, `CairoMakieBackend()` (static png/pdf/svg) or `PlotlyLightBackend()` (interactive html). The matching backend package must be loaded with `using`."""
-
 # A CairoMakie plot is displayed through its `Figure`; a PlotlyLight plot is
 # displayed directly. Dispatching keeps the backend split out of plot bodies.
 _display_plot(::CairoMakieBackend, p) = display(p.figure)
@@ -316,16 +298,22 @@ Plot demand from simulation results or a system load forecast.
   [`PowerSystems.System`](@extref)
 
 # Keyword Arguments
-- `aggregate`: `"System"`, `"PowerLoad"`, or `"Bus"` — aggregate demand by
+- `aggregate::String = "System"`: `"System"`, `"PowerLoad"`, or `"Bus"` — aggregate demand by
   [`PowerSystems.System`](@extref), [`PowerSystems.PowerLoad`](@extref), or
-  [`PowerSystems.ACBus`](@extref)
-- `horizon::Int`: shorter time window than the full results
+  [`PowerSystems.ACBus`](@extref); [`PowerSystems.System`](@extref) input only
+  ([`InfrastructureSystems.Results`](@extref) input is plotted as a single `"Load"` trace)
 - `initial_time::Dates.DateTime`: start time other than the results initial time
+- `horizon::Union{Int, Dates.Period}`: number of time periods to plot from `initial_time`;
+  a `Dates.Period` is converted using the time-axis resolution
+- `resolution::Dates.Period`: time step used when a single time step is plotted; defaults to
+  the resolution of the results or of the system `Deterministic` time series
 - `linestyle::Symbol = :solid`: line style
-- `filter_func::Function`: filter components included in the plot (default: available components)
-- `palette`: color palette from [`load_palette`](@ref)
-- `extra_load`: optional per-timestep values added to demand (e.g. storage charging)
+- `filter_func::Function = `[`PowerSystems.get_available`](@extref PowerSystems InfrastructureSystems.get_available-Tuple{RenewableDispatch}):
+  filter components included in the plot
+- `title::String = "Demand"`: plot title
 - [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
+- `backend::PlottingBackend = CairoMakieBackend()`: [`CairoMakieBackend`](@ref)`()` or
+  [`PlotlyLightBackend`](@ref)`()`; the matching package must be loaded
 
 # Example
 ```julia
@@ -469,16 +457,22 @@ Plot demand onto an existing plot handle.
   [`PowerSystems.System`](@extref)
 
 # Keyword Arguments
-- `aggregate`: `"System"`, `"PowerLoad"`, or `"Bus"` — aggregate demand by
+- `aggregate::String = "System"`: `"System"`, `"PowerLoad"`, or `"Bus"` — aggregate demand by
   [`PowerSystems.System`](@extref), [`PowerSystems.PowerLoad`](@extref), or
-  [`PowerSystems.ACBus`](@extref)
-- `horizon::Int`: shorter time window than the full results
+  [`PowerSystems.ACBus`](@extref); [`PowerSystems.System`](@extref) input only
+  ([`InfrastructureSystems.Results`](@extref) input is plotted as a single `"Load"` trace)
 - `initial_time::Dates.DateTime`: start time other than the results initial time
+- `horizon::Union{Int, Dates.Period}`: number of time periods to plot from `initial_time`;
+  a `Dates.Period` is converted using the time-axis resolution
+- `resolution::Dates.Period`: time step used when a single time step is plotted; defaults to
+  the resolution of the results or of the system `Deterministic` time series
 - `linestyle::Symbol = :solid`: line style
-- `filter_func::Function`: filter components included in the plot (default: available components)
-- `palette`: color palette from [`load_palette`](@ref)
-- `extra_load`: optional per-timestep values added to demand (e.g. storage charging)
+- `filter_func::Function = `[`PowerSystems.get_available`](@extref PowerSystems InfrastructureSystems.get_available-Tuple{RenewableDispatch}):
+  filter components included in the plot
+- `title::String = "Demand"`: plot title
 - [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
+- `backend::PlottingBackend = CairoMakieBackend()`: [`CairoMakieBackend`](@ref)`()` or
+  [`PlotlyLightBackend`](@ref)`()`; the matching package must be loaded
 
 See also [`plot_demand`](@ref).
 """
@@ -505,7 +499,10 @@ it must contain a `DateTime` column.
   `df` already has a `DateTime` column
 
 # Keyword Arguments
+- `resolution::Dates.Period`: time step of the data; required to plot a single time step
 - [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
+- `backend::PlottingBackend = CairoMakieBackend()`: [`CairoMakieBackend`](@ref)`()` or
+  [`PlotlyLightBackend`](@ref)`()`; the matching package must be loaded
 
 # Example
 ```julia
@@ -515,7 +512,7 @@ df = gen.data[:ActivePowerVariable__ThermalStandard]
 plot_dataframe(df, gen.time)
 ```
 
-See also [`plot_dataframe!`](@ref), [`plot_powerdata`](@ref).
+See also [`plot_dataframe!`](@ref), [`plot_results`](@ref).
 """
 function plot_dataframe(
     df::DataFrames.DataFrame;
@@ -590,7 +587,10 @@ Plot columns of a [`DataFrames.DataFrame`](@extref) onto an existing plot handle
   `df` already has a `DateTime` column
 
 # Keyword Arguments
+- `resolution::Dates.Period`: time step of the data; required to plot a single time step
 - [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
+- `backend::PlottingBackend = CairoMakieBackend()`: [`CairoMakieBackend`](@ref)`()` or
+  [`PlotlyLightBackend`](@ref)`()`; the matching package must be loaded
 
 See also [`plot_dataframe`](@ref).
 """
@@ -696,19 +696,27 @@ function _plot_results!(
 end
 
 """
-Plot a results dictionary of named [`DataFrames.DataFrame`](@extref)s by wrapping
-them as `PowerAnalytics.PowerData`.
+Plot a results dictionary of named [`DataFrames.DataFrame`](@extref)s.
+
+Each entry's `DateTime` column is dropped and the time axis is taken from the first entry.
 
 # Arguments
 - `results`: `Dict{String, DataFrame}` of series tables
 
 # Keyword Arguments
-- `combine_categories::Bool = true`: aggregate category columns before plotting
-  (via `PowerAnalytics.combine_categories`)
-- `curtailment::Bool`: include curtailment with the variable data when present
+- `combine_categories::Bool = true`: plot one aggregated trace per entry; when `false`,
+  plot one trace per column, labeled `"<entry>__<column>"`
+- `names::Vector{String}`: subset and order of the entries to plot when
+  `combine_categories = true`
+- `aggregate::Function`: reduction applied to each entry's `time × column` matrix when
+  `combine_categories = true` (default `x -> sum(x; dims = 2)`); must return one value per
+  time period
+- `resolution::Dates.Period`: time step of the data; required to plot a single time step
 - [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
+- `backend::PlottingBackend = CairoMakieBackend()`: [`CairoMakieBackend`](@ref)`()` or
+  [`PlotlyLightBackend`](@ref)`()`; the matching package must be loaded
 
-See also [`plot_results!`](@ref), [`plot_powerdata`](@ref).
+See also [`plot_results!`](@ref), [`plot_dataframe`](@ref).
 """
 function plot_results(
     results::Dict{String, DataFrames.DataFrame};
@@ -726,10 +734,17 @@ Plot a results dictionary onto an existing plot handle.
 - `results`: `Dict{String, DataFrame}` of series tables
 
 # Keyword Arguments
-- `combine_categories::Bool = true`: aggregate category columns before plotting
-  (via `PowerAnalytics.combine_categories`)
-- `curtailment::Bool`: include curtailment with the variable data when present
+- `combine_categories::Bool = true`: plot one aggregated trace per entry; when `false`,
+  plot one trace per column, labeled `"<entry>__<column>"`
+- `names::Vector{String}`: subset and order of the entries to plot when
+  `combine_categories = true`
+- `aggregate::Function`: reduction applied to each entry's `time × column` matrix when
+  `combine_categories = true` (default `x -> sum(x; dims = 2)`); must return one value per
+  time period
+- `resolution::Dates.Period`: time step of the data; required to plot a single time step
 - [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
+- `backend::PlottingBackend = CairoMakieBackend()`: [`CairoMakieBackend`](@ref)`()` or
+  [`PlotlyLightBackend`](@ref)`()`; the matching package must be loaded
 
 See also [`plot_results`](@ref).
 """
@@ -747,9 +762,7 @@ end
 """
 Plot stacked generation by fuel type with category-specific colors.
 
-Uses `PowerAnalytics.get_generation_data`,
-`PowerAnalytics.make_fuel_dictionary`, and
-`PowerAnalytics.categorize_data`. Defaults to `stack = true`.
+Defaults to `stack = true`.
 
 # Arguments
 - `result`: an [`InfrastructureSystems.Results`](@extref) object (e.g.
@@ -757,16 +770,29 @@ Uses `PowerAnalytics.get_generation_data`,
 
 # Keyword Arguments
 - `generator_mapping_file`: path to YAML defining generator category by fuel and prime mover
-- `variables::Union{Nothing, Vector{Symbol}} = nothing`: specific variables to plot
 - `slacks::Bool = true`: display slack variables
-- `load::Bool = true`: overlay demand (net load) line
+- `load::Bool = true`: overlay demand line
 - `curtailment::Bool = true`: include curtailment in the stack
-- `filter_func::Function`: filter components included in the plot (default: available components)
+- `storage::Bool = true`: include storage components as `"<category> In"`/`"<category> Out"` traces
+- `sources::Bool = true`: include source components as `"<category> In"`/`"<category> Out"` traces
+- `service::Union{PowerSystems.Service, String}`: a reserve product, or its name, from
+  `PowerAnalytics.get_reserve_services(results)`; stacks its reserve provision by fuel
+  category instead of energy (`load`, `curtailment` and `slacks` do not apply)
+- `initial_time::Dates.DateTime`: start time other than the results initial time
+- `horizon::Union{Int, Dates.Period}`: number of time periods to plot from `initial_time`;
+  a `Dates.Period` is converted using the time-axis resolution
+- `resolution::Dates.Period`: time step used when a single time step is plotted; defaults to
+  the resolution of the results
+- `filter_func::Function = `[`PowerSystems.get_available`](@extref PowerSystems InfrastructureSystems.get_available-Tuple{RenewableDispatch}):
+  filter components included in the plot
 - `palette`: color palette from [`load_palette`](@ref)
 - `auto_units::Bool = true`: auto-select MW/GW/TW from peak stacked total
 - `power_scale`: explicit divisor applied to plotted values (disables auto units)
 - `y_label`: explicit y-axis label
+- `title::String = "Fuel"`: plot title; defaults to the service name when `service` is set
 - [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
+- `backend::PlottingBackend = CairoMakieBackend()`: [`CairoMakieBackend`](@ref)`()` or
+  [`PlotlyLightBackend`](@ref)`()`; the matching package must be loaded
 
 # Example
 ```julia
@@ -774,7 +800,7 @@ res = solve_op_problem!(OpProblem)
 plot = plot_fuel(res)
 ```
 
-See also [`plot_fuel!`](@ref), [`plot_demand`](@ref), [`plot_powerdata`](@ref).
+See also [`plot_fuel!`](@ref), [`plot_demand`](@ref), [`plot_results`](@ref).
 """
 function plot_fuel(
     result::IS.Results;
@@ -1263,16 +1289,29 @@ Defaults to `stack = true`.
 
 # Keyword Arguments
 - `generator_mapping_file`: path to YAML defining generator category by fuel and prime mover
-- `variables::Union{Nothing, Vector{Symbol}} = nothing`: specific variables to plot
 - `slacks::Bool = true`: display slack variables
-- `load::Bool = true`: overlay demand (net load) line
+- `load::Bool = true`: overlay demand line
 - `curtailment::Bool = true`: include curtailment in the stack
-- `filter_func::Function`: filter components included in the plot (default: available components)
+- `storage::Bool = true`: include storage components as `"<category> In"`/`"<category> Out"` traces
+- `sources::Bool = true`: include source components as `"<category> In"`/`"<category> Out"` traces
+- `service::Union{PowerSystems.Service, String}`: a reserve product, or its name, from
+  `PowerAnalytics.get_reserve_services(results)`; stacks its reserve provision by fuel
+  category instead of energy (`load`, `curtailment` and `slacks` do not apply)
+- `initial_time::Dates.DateTime`: start time other than the results initial time
+- `horizon::Union{Int, Dates.Period}`: number of time periods to plot from `initial_time`;
+  a `Dates.Period` is converted using the time-axis resolution
+- `resolution::Dates.Period`: time step used when a single time step is plotted; defaults to
+  the resolution of the results
+- `filter_func::Function = `[`PowerSystems.get_available`](@extref PowerSystems InfrastructureSystems.get_available-Tuple{RenewableDispatch}):
+  filter components included in the plot
 - `palette`: color palette from [`load_palette`](@ref)
 - `auto_units::Bool = true`: auto-select MW/GW/TW from peak stacked total
 - `power_scale`: explicit divisor applied to plotted values (disables auto units)
 - `y_label`: explicit y-axis label
+- `title::String = "Fuel"`: plot title; defaults to the service name when `service` is set
 - [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
+- `backend::PlottingBackend = CairoMakieBackend()`: [`CairoMakieBackend`](@ref)`()` or
+  [`PlotlyLightBackend`](@ref)`()`; the matching package must be loaded
 
 See also [`plot_fuel`](@ref).
 """
@@ -1296,14 +1335,16 @@ PlotlyLight writes html.
 - `filename::String`: output path
 
 # Keyword Arguments
-- PlotlyLight only: `default_width`, `default_height` 
-- CairoMakie has no save-time size kwargs;
-  figure size is fixed when the plot is created.
+- PlotlyLight only: `autoplay`, `post_script`, `full_html`, `animation_opts`,
+  `default_width`, `default_height`, passed to the HTML writer. CairoMakie has no
+  save-time key words; figure size is fixed when the plot is created.
 
 # Example
 ```julia
 plot = plot_fuel(res)
-save_plot(plot, "my_plot.png")
+save_plot(plot, "my_plot.png")                # CairoMakie
+plot = plot_fuel(res; backend = PlotlyLightBackend())
+save_plot(plot, "my_plot.html")               # PlotlyLight
 ```
 """
 function save_plot end

@@ -17,14 +17,13 @@ Typical entry points:
 
   - [`plot_demand`](@ref) — demand from an [`InfrastructureSystems.Results`](@extref) object
     or a [`PowerSystems.System`](@extref)
-  - [`plot_powerdata`](@ref) / [`plot_results`](@ref) — generation or other
-    `PowerAnalytics.PowerData` / dictionary results
+  - [`plot_results`](@ref) — a dictionary of named time-series tables
   - [`plot_fuel`](@ref) — stacked generation by fuel with an optional load overlay
   - [`plot_dataframe`](@ref) — any time-indexed [`DataFrames.DataFrame`](@extref)
 
 Plots use [CairoMakie](https://docs.makie.org/stable/) by default or
-[PlotlyLight](https://github.com/JuliaComputing/PlotlyLight.jl) via `*_plotly` variants.
-See [Change Backends](@ref change-backends) for loading extensions, [`save_plot`](@ref), and [`report`](@ref).
+[PlotlyLight](https://github.com/JuliaComputing/PlotlyLight.jl) via the `backend` key word.
+See [Select Plot Backends](@ref change-backends) for loading extensions, [`save_plot`](@ref), and [`report`](@ref).
 Browse archetypes in the [Gallery](@ref gallery).
 
 ## About Sienna

@@ -13,12 +13,12 @@ acronym while keeping the full component name. Related helpers:
 # When does this fire?
 
 `label_fn` runs on the column names of the dataframe that is actually plotted.
-For [`plot_powerdata`](@ref) / [`plot_results`](@ref) / [`plot_fuel`](@ref), the
-default `combine_categories = true` aggregates first — the resulting columns are
-bare category names (e.g. `"HydroDispatch"`, `"Natural Gas"`) without the `__`
+[`plot_fuel`](@ref), and [`plot_results`](@ref) with the default
+`combine_categories = true`, aggregate first — the resulting columns are bare
+category names (e.g. `"HydroDispatch"`, `"Natural Gas"`) without the `__`
 separator, so [`label_short`](@ref) is a no-op on them. To see shortening in
-action, pass `combine_categories = false` so the raw `Variable__Component` labels
-reach `label_fn`.
+action, pass `combine_categories = false` to [`plot_results`](@ref) so the raw
+`"<entry>__<column>"` labels reach `label_fn`.
 
 # Usage
 
