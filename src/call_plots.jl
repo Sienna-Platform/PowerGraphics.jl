@@ -775,9 +775,10 @@ Defaults to `stack = true`.
 - `curtailment::Bool = true`: include curtailment in the stack
 - `storage::Bool = true`: include storage components as `"<category> In"`/`"<category> Out"` traces
 - `sources::Bool = true`: include source components as `"<category> In"`/`"<category> Out"` traces
-- `service::Union{PowerSystems.Service, String}`: a reserve product, or its name, from
-  `PowerAnalytics.get_reserve_services(results)`; stacks its reserve provision by fuel
-  category instead of energy (`load`, `curtailment` and `slacks` do not apply)
+- `service::Union{`[`PowerSystems.Service`](@extref)`, String}`: a reserve product, or its
+  name, from [`PowerAnalytics.get_reserve_services`](@extref PowerAnalytics Public-API-Reference)`(result)`;
+  stacks its reserve provision by fuel category instead of energy (`load`, `curtailment`
+  and `slacks` do not apply)
 - `initial_time::Dates.DateTime`: start time other than the results initial time
 - `horizon::Union{Int, Dates.Period}`: number of time periods to plot from `initial_time`;
   a `Dates.Period` is converted using the time-axis resolution
@@ -1294,9 +1295,10 @@ Defaults to `stack = true`.
 - `curtailment::Bool = true`: include curtailment in the stack
 - `storage::Bool = true`: include storage components as `"<category> In"`/`"<category> Out"` traces
 - `sources::Bool = true`: include source components as `"<category> In"`/`"<category> Out"` traces
-- `service::Union{PowerSystems.Service, String}`: a reserve product, or its name, from
-  `PowerAnalytics.get_reserve_services(results)`; stacks its reserve provision by fuel
-  category instead of energy (`load`, `curtailment` and `slacks` do not apply)
+- `service::Union{`[`PowerSystems.Service`](@extref)`, String}`: a reserve product, or its
+  name, from [`PowerAnalytics.get_reserve_services`](@extref PowerAnalytics Public-API-Reference)`(result)`;
+  stacks its reserve provision by fuel category instead of energy (`load`, `curtailment`
+  and `slacks` do not apply)
 - `initial_time::Dates.DateTime`: start time other than the results initial time
 - `horizon::Union{Int, Dates.Period}`: number of time periods to plot from `initial_time`;
   a `Dates.Period` is converted using the time-axis resolution
