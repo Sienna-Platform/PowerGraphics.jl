@@ -308,36 +308,33 @@ end
 ################################### DEMAND #################################
 
 """
-    plot_demand(results)
-    plot_demand(system)
-
-Plots the demand in the system.
+Plot demand from simulation results or a system load forecast.
 
 # Arguments
+- `result`: an [`InfrastructureSystems.Results`](@extref) object (e.g.
+  [`PowerSimulations.SimulationProblemResults`](@extref)) or a
+  [`PowerSystems.System`](@extref)
 
-- `res::Union{`[`InfrastructureSystems.Results`](@extref)`, `[`PowerSystems.System`](@extref)`}`: 
-    A `Results` object (e.g., [`PowerSimulations.SimulationProblemResults`](@extref))
-    or [`PowerSystems.System`](@extref) to plot the demand from
+# Keyword Arguments
+- `aggregate`: `"System"`, `"PowerLoad"`, or `"Bus"` — aggregate demand by
+  [`PowerSystems.System`](@extref), [`PowerSystems.PowerLoad`](@extref), or
+  [`PowerSystems.ACBus`](@extref)
+- `horizon::Int`: shorter time window than the full results
+- `initial_time::Dates.DateTime`: start time other than the results initial time
+- `linestyle::Symbol = :solid`: line style
+- `filter_func::Function`: filter components included in the plot (default: available components)
+- `palette`: color palette from [`load_palette`](@ref)
+- `extra_load`: optional per-timestep values added to demand (e.g. storage charging)
+- [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
 
 # Example
-
 ```julia
 res = PowerSimulations.solve_op_problem!(OpProblem)
 plot = plot_demand(res)
 ```
 
-# Accepted Key Words
-
-- `linestyle::Symbol = :solid` : set line style
-- `horizon::Union{Int64, Dates.Period}`: number of time periods to plot, counted from `initial_time`; a `Dates.Period` (e.g. `Dates.Hour(12)`) is converted using the resolution of the time axis
-- `resolution::Dates.Period`: time step of the data, used when a single time step is plotted; defaults to the resolution of the results, or of the system `Deterministic` time series
-- `initial_time::DateTime`: To start the plot at a different time other than the results initial time
-- `aggregate::String = "System", "PowerLoad", or "Bus"`: aggregate the demand other than by generator. Applies ONLY to the `PSY.System` input; the `IS.Results` path always aggregates to a single "Load" trace and ignores `aggregate` entirely.
-$(_COMMON_PLOT_KWARGS)
-- `title::String = "Demand"`: plot title
-- `filter_func::Function = `[`PowerSystems.get_available`](@extref PowerSystems InfrastructureSystems.get_available-Tuple{RenewableDispatch}): filter components included in plot
-$(_BACKEND_KWARG)
-"""  # ^ temporary workaround for https://github.com/Sienna-Platform/PowerSystems.jl/issues/1598
+See also [`plot_demand!`](@ref), [`plot_fuel`](@ref), [`plot_dataframe`](@ref).
+"""
 function plot_demand(
     result::Union{IS.Results, PSY.System};
     backend::PlottingBackend = CairoMakieBackend(),
@@ -463,30 +460,27 @@ function _plot_demand!(p, result::Union{IS.Results, PSY.System}, backend; kwargs
 end
 
 """
-    plot_demand!(plot, result)
-    plot_demand!(plot, system)
-
-Plots the demand in the system onto an existing plot handle. The `!`-form mutates
-or extends `plot`; pass the `backend` key word to pick the renderer.
+Plot demand onto an existing plot handle.
 
 # Arguments
+- `p`: existing plot handle from a previous PowerGraphics plot call (e.g. [`plot_demand`](@ref))
+- `result`: an [`InfrastructureSystems.Results`](@extref) object (e.g.
+  [`PowerSimulations.SimulationProblemResults`](@extref)) or a
+  [`PowerSystems.System`](@extref)
 
-- `plot`: existing plot handle returned by a previous PowerGraphics plot call such as [`plot_demand`](@ref PowerGraphics.plot_demand)
-- `res::Union{`[`InfrastructureSystems.Results`](@extref)`, `[`PowerSystems.System`](@extref)`}`:
-    A `Results` object (e.g., [`PowerSimulations.SimulationProblemResults`](@extref))
-    or [`PowerSystems.System`](@extref) to plot the demand from
+# Keyword Arguments
+- `aggregate`: `"System"`, `"PowerLoad"`, or `"Bus"` — aggregate demand by
+  [`PowerSystems.System`](@extref), [`PowerSystems.PowerLoad`](@extref), or
+  [`PowerSystems.ACBus`](@extref)
+- `horizon::Int`: shorter time window than the full results
+- `initial_time::Dates.DateTime`: start time other than the results initial time
+- `linestyle::Symbol = :solid`: line style
+- `filter_func::Function`: filter components included in the plot (default: available components)
+- `palette`: color palette from [`load_palette`](@ref)
+- `extra_load`: optional per-timestep values added to demand (e.g. storage charging)
+- [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
 
-# Accepted Key Words
-
-- `linestyle::Symbol = :solid` : set line style
-- `horizon::Union{Int64, Dates.Period}`: number of time periods to plot, counted from `initial_time`; a `Dates.Period` (e.g. `Dates.Hour(12)`) is converted using the resolution of the time axis
-- `resolution::Dates.Period`: time step of the data, used when a single time step is plotted; defaults to the resolution of the results, or of the system `Deterministic` time series
-- `initial_time::DateTime`: To start the plot at a different time other than the results initial time
-- `aggregate::String = "System", "PowerLoad", or "Bus"`: aggregate the demand other than by generator. Applies ONLY to the `PSY.System` input; the `IS.Results` path always aggregates to a single "Load" trace and ignores `aggregate` entirely.
-$(_COMMON_PLOT_KWARGS)
-- `title::String = "Demand"`: plot title
-- `filter_func::Function = `[`PowerSystems.get_available`](@extref PowerSystems InfrastructureSystems.get_available-Tuple{RenewableDispatch}): filter components included in plot
-$(_BACKEND_KWARG)
+See also [`plot_demand`](@ref).
 """
 function plot_demand!(
     p,
@@ -500,32 +494,28 @@ end
 ################################# Plotting a Single DataFrame ##########################
 
 """
-    plot_dataframe(df)
-    plot_dataframe(df, time_range)
+Plot columns of a [`DataFrames.DataFrame`](@extref) as series over time.
 
-Plots data from a [`DataFrames.DataFrame`](@extref) where each row represents a time period
-and each column represents a trace
+Each row is a time period and each column is a trace. If only `df` is provided,
+it must contain a `DateTime` column.
 
 # Arguments
+- `df`: wide [`DataFrames.DataFrame`](@extref) of series to plot
+- `time_range`: timestamps (`DataFrame`, `Array`, or `StepRange`); omitted when
+  `df` already has a `DateTime` column
 
-- `df::DataFrames.DataFrame`: `DataFrame` where each row represents a time period and each column represents a trace.
-If only the `DataFrame` is provided, it must have a column of `DateTime` values.
-- `time_range::Union{DataFrames.DataFrame, Array, StepRange}`: The time periods of the data
+# Keyword Arguments
+- [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
 
 # Example
-
 ```julia
-var_name = :P__ThermalStandard
-df = PowerSimulations.read_variables_with_keys(results, names = [var_name])[var_name]
-time_range = PowerSimulations.get_realized_timestamps(results)
-plot = plot_dataframe(df, time_range)
+# `res` is a solved InfrastructureSystems.Results (e.g. from PowerSimulations)
+gen = PowerAnalytics.get_generation_data(res)
+df = gen.data[:ActivePowerVariable__ThermalStandard]
+plot_dataframe(df, gen.time)
 ```
 
-# Accepted Key Words
-- `resolution::Dates.Period`: time step of the data; required to plot a single time step
-$(_COMMON_PLOT_KWARGS)
-- `title::String`: plot title; none by default
-$(_BACKEND_KWARG)
+See also [`plot_dataframe!`](@ref), [`plot_powerdata`](@ref).
 """
 function plot_dataframe(
     df::DataFrames.DataFrame;
@@ -591,25 +581,18 @@ function _plot_dataframe!(
 end
 
 """
-    plot_dataframe!(plot, df)
-    plot_dataframe!(plot, df, time_range)
-
-Plots data from a [`DataFrames.DataFrame`](@extref) where each row represents a time
-period and each column represents a trace, onto an existing plot handle. Pass the
-`backend` key word to pick the renderer.
+Plot columns of a [`DataFrames.DataFrame`](@extref) onto an existing plot handle.
 
 # Arguments
+- `p`: existing plot handle from a previous PowerGraphics plot call (e.g. [`plot_dataframe`](@ref))
+- `df`: wide [`DataFrames.DataFrame`](@extref) of series to plot
+- `time_range`: timestamps (`DataFrame`, `Array`, or `StepRange`); omitted when
+  `df` already has a `DateTime` column
 
-- `plot`: existing plot handle returned by a previous PowerGraphics plot call (e.g. [`plot_dataframe`](@ref))
-- `df::DataFrames.DataFrame`: `DataFrame` where each row represents a time period and each column represents a trace.
-If only the `DataFrame` is provided, it must have a column of `DateTime` values.
-- `time_range::Union{DataFrames.DataFrame, Array, StepRange}`: The time periods of the data
+# Keyword Arguments
+- [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
 
-# Accepted Key Words
-- `resolution::Dates.Period`: time step of the data; required to plot a single time step
-$(_COMMON_PLOT_KWARGS)
-- `title::String`: plot title; none by default
-$(_BACKEND_KWARG)
+See also [`plot_dataframe`](@ref).
 """
 function plot_dataframe!(
     p,
@@ -713,23 +696,19 @@ function _plot_results!(
 end
 
 """
-    plot_results(results)
-
-Makes a plot from a results dictionary object. Each entry's `DateTime` column is
-stripped and the time axis is taken from the first entry.
+Plot a results dictionary of named [`DataFrames.DataFrame`](@extref)s by wrapping
+them as `PowerAnalytics.PowerData`.
 
 # Arguments
+- `results`: `Dict{String, DataFrame}` of series tables
 
-- `results::Dict{String, DataFrame}`: The results to be plotted
+# Keyword Arguments
+- `combine_categories::Bool = true`: aggregate category columns before plotting
+  (via `PowerAnalytics.combine_categories`)
+- `curtailment::Bool`: include curtailment with the variable data when present
+- [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
 
-# Accepted Key Words
-- `combine_categories::Bool = true` : plot one aggregated trace per entry (the default), or one trace per column of each entry when `false`
-- `names::Vector{String}`: subset and order of the entries to plot when `combine_categories = true`
-- `aggregate::Function`: reduction applied to each entry's `time × column` matrix when `combine_categories = true` (default `x -> sum(x; dims = 2)`). The function must return an array with one value per time period (length `nrow`); scalar returns are unsupported.
-- `resolution::Dates.Period`: time step of the data; required to plot a single time step
-$(_COMMON_PLOT_KWARGS)
-- `title::String`: plot title; none by default
-$(_BACKEND_KWARG)
+See also [`plot_results!`](@ref), [`plot_powerdata`](@ref).
 """
 function plot_results(
     results::Dict{String, DataFrames.DataFrame};
@@ -740,24 +719,19 @@ function plot_results(
 end
 
 """
-    plot_results!(plot, results)
-
-Makes a plot from a results dictionary onto an existing plot handle. Each entry's
-`DateTime` column is stripped and the time axis is taken from the first entry.
+Plot a results dictionary onto an existing plot handle.
 
 # Arguments
+- `p`: existing plot handle from a previous PowerGraphics plot call (e.g. [`plot_results`](@ref))
+- `results`: `Dict{String, DataFrame}` of series tables
 
-- `plot`: existing plot handle returned by a previous PowerGraphics plot call (optional; e.g. [`plot_results`](@ref))
-- `results::Dict{String, DataFrame}`: The results to be plotted
+# Keyword Arguments
+- `combine_categories::Bool = true`: aggregate category columns before plotting
+  (via `PowerAnalytics.combine_categories`)
+- `curtailment::Bool`: include curtailment with the variable data when present
+- [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
 
-# Accepted Key Words
-- `combine_categories::Bool = true` : plot one aggregated trace per entry (the default), or one trace per column of each entry when `false`
-- `names::Vector{String}`: subset and order of the entries to plot when `combine_categories = true`
-- `aggregate::Function`: reduction applied to each entry's `time × column` matrix when `combine_categories = true` (default `x -> sum(x; dims = 2)`). The function must return an array with one value per time period (length `nrow`); scalar returns are unsupported.
-- `resolution::Dates.Period`: time step of the data; required to plot a single time step
-$(_COMMON_PLOT_KWARGS)
-- `title::String`: plot title; none by default
-$(_BACKEND_KWARG)
+See also [`plot_results`](@ref).
 """
 function plot_results!(
     p,
@@ -771,39 +745,36 @@ end
 
 ################################# Plotting Fuel Plot of Results ##########################
 """
-    plot_fuel(results)
+Plot stacked generation by fuel type with category-specific colors.
 
-Plots a stack plot of the results by fuel type
-and assigns each fuel type a specific color.
+Uses `PowerAnalytics.get_generation_data`,
+`PowerAnalytics.make_fuel_dictionary`, and
+`PowerAnalytics.categorize_data`. Defaults to `stack = true`.
 
 # Arguments
+- `result`: an [`InfrastructureSystems.Results`](@extref) object (e.g.
+  [`PowerSimulations.SimulationProblemResults`](@extref))
 
-- `res::`[`InfrastructureSystems.Results`](@extref): 
-    A `Results` object (e.g., [`PowerSimulations.SimulationProblemResults`](@extref))
-    to be plotted
+# Keyword Arguments
+- `generator_mapping_file`: path to YAML defining generator category by fuel and prime mover
+- `variables::Union{Nothing, Vector{Symbol}} = nothing`: specific variables to plot
+- `slacks::Bool = true`: display slack variables
+- `load::Bool = true`: overlay demand (net load) line
+- `curtailment::Bool = true`: include curtailment in the stack
+- `filter_func::Function`: filter components included in the plot (default: available components)
+- `palette`: color palette from [`load_palette`](@ref)
+- `auto_units::Bool = true`: auto-select MW/GW/TW from peak stacked total
+- `power_scale`: explicit divisor applied to plotted values (disables auto units)
+- `y_label`: explicit y-axis label
+- [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
 
-    # Example
-
+# Example
 ```julia
 res = solve_op_problem!(OpProblem)
 plot = plot_fuel(res)
 ```
 
-# Accepted Key Words
-- `generator_mapping_file` = "file_path" : file path to yaml defining generator category by fuel and primemover
-- `slacks::Bool = true` : display slack variables
-- `load::Bool = true` : display load line
-- `curtailment::Bool = true`: To plot the curtailment in the stack plot
-- `storage::Bool = true`: include storage components (as "<category> In"/"<category> Out" traces)
-- `sources::Bool = true`: include source components (as "<category> In"/"<category> Out" traces)
-- `service::Union{PowerSystems.Service, String}`: a reserve product, or its name, from `PowerAnalytics.get_reserve_services(results)`. Stacks that product's reserve provision by fuel category instead of energy, titled with the service name by default; `load`, `curtailment` and `slacks` do not apply.
-- `initial_time::DateTime`: To start the plot at a different time other than the results initial time
-- `horizon::Union{Int64, Dates.Period}`: number of time periods to plot, counted from `initial_time`; a `Dates.Period` (e.g. `Dates.Hour(12)`) is converted using the resolution of the time axis
-- `resolution::Dates.Period`: time step of the data, used when a single time step is plotted; defaults to the resolution of the results
-$(_COMMON_PLOT_KWARGS)
-- `title::String = "Fuel"`: plot title; defaults to the service name when `service` is set
-- `filter_func::Function = `[`PowerSystems.get_available`](@extref PowerSystems InfrastructureSystems.get_available-Tuple{RenewableDispatch}): filter components included in plot
-$(_BACKEND_KWARG)
+See also [`plot_fuel!`](@ref), [`plot_demand`](@ref), [`plot_powerdata`](@ref).
 """
 function plot_fuel(
     result::IS.Results;
@@ -1281,34 +1252,29 @@ function _plot_fuel!(p, result::IS.Results, backend; kwargs...)
 end
 
 """
-    plot_fuel!(plot, results)
+Plot stacked generation by fuel type onto an existing plot handle.
 
-Plots a stack plot of the results by fuel type onto an existing plot handle and
-assigns each fuel type a specific color. Pass the `backend` key word to pick the
-renderer.
+Defaults to `stack = true`.
 
 # Arguments
+- `p`: existing plot handle from a previous PowerGraphics plot call (e.g. [`plot_fuel`](@ref))
+- `result`: an [`InfrastructureSystems.Results`](@extref) object (e.g.
+  [`PowerSimulations.SimulationProblemResults`](@extref))
 
-- `plot`: existing plot handle returned by a previous PowerGraphics plot call (optional; e.g. [`plot_fuel`](@ref))
-- `res::`[`InfrastructureSystems.Results`](@extref):
-    A `Results` object (e.g., [`PowerSimulations.SimulationProblemResults`](@extref))
-    to be plotted
+# Keyword Arguments
+- `generator_mapping_file`: path to YAML defining generator category by fuel and prime mover
+- `variables::Union{Nothing, Vector{Symbol}} = nothing`: specific variables to plot
+- `slacks::Bool = true`: display slack variables
+- `load::Bool = true`: overlay demand (net load) line
+- `curtailment::Bool = true`: include curtailment in the stack
+- `filter_func::Function`: filter components included in the plot (default: available components)
+- `palette`: color palette from [`load_palette`](@ref)
+- `auto_units::Bool = true`: auto-select MW/GW/TW from peak stacked total
+- `power_scale`: explicit divisor applied to plotted values (disables auto units)
+- `y_label`: explicit y-axis label
+- [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
 
-# Accepted Key Words
-- `generator_mapping_file` = "file_path" : file path to yaml defining generator category by fuel and primemover
-- `slacks::Bool = true` : display slack variables
-- `load::Bool = true` : display load line
-- `curtailment::Bool = true`: To plot the curtailment in the stack plot
-- `storage::Bool = true`: include storage components (as "<category> In"/"<category> Out" traces)
-- `sources::Bool = true`: include source components (as "<category> In"/"<category> Out" traces)
-- `service::Union{PowerSystems.Service, String}`: a reserve product, or its name, from `PowerAnalytics.get_reserve_services(results)`. Stacks that product's reserve provision by fuel category instead of energy, titled with the service name by default; `load`, `curtailment` and `slacks` do not apply.
-- `initial_time::DateTime`: To start the plot at a different time other than the results initial time
-- `horizon::Union{Int64, Dates.Period}`: number of time periods to plot, counted from `initial_time`; a `Dates.Period` (e.g. `Dates.Hour(12)`) is converted using the resolution of the time axis
-- `resolution::Dates.Period`: time step of the data, used when a single time step is plotted; defaults to the resolution of the results
-$(_COMMON_PLOT_KWARGS)
-- `title::String = "Fuel"`: plot title; defaults to the service name when `service` is set
-- `filter_func::Function = `[`PowerSystems.get_available`](@extref PowerSystems InfrastructureSystems.get_available-Tuple{RenewableDispatch}): filter components included in plot
-$(_BACKEND_KWARG)
+See also [`plot_fuel`](@ref).
 """
 function plot_fuel!(
     p,
@@ -1320,31 +1286,27 @@ function plot_fuel!(
 end
 
 """
-    save_plot(plot, filename)
+Save a plot to `filename`.
 
-Saves a plot to the specified filename. The backend is chosen from the plot
-object's type: CairoMakie plots dispatch to the CairoMakie writer (png/pdf/svg),
-PlotlyLight plots dispatch to the PlotlyLight writer (html).
+The backend is inferred from the plot object: CairoMakie writes png/pdf/svg;
+PlotlyLight writes html.
 
 # Arguments
-
 - `plot`: plot object returned by a `plot_*` function
-- `filename::String` : path to save to
+- `filename::String`: output path
+
+# Keyword Arguments
+- PlotlyLight only: `default_width`, `default_height` 
+- CairoMakie has no save-time size kwargs;
+  figure size is fixed when the plot is created.
 
 # Example
-
 ```julia
-res = solve_op_problem!(OpProblem)
 plot = plot_fuel(res)
-save_plot(plot, "my_plot.png")               # CairoMakie
-plot = plot_fuel(res; backend = PlotlyLightBackend())
-save_plot(plot, "my_plot.html")               # PlotlyLight
+save_plot(plot, "my_plot.png")
 ```
-
-# Accepted Key Words (PlotlyLight backend only; CairoMakie ignores them)
-- `autoplay`, `post_script`, `full_html`, `animation_opts`, `default_width`, `default_height`: passed to the HTML writer
 """
+function save_plot end
 # The 2-arg `save_plot(plot, filename)` form is defined per-backend via type
 # dispatch — see `ext/plot_recipes.jl` (CairoMakie) and `ext/plotly_recipes.jl`
 # (PlotlyLight).
-function save_plot end
