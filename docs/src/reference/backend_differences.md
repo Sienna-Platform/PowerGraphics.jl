@@ -16,7 +16,7 @@ differs.
 | Series draw order   | On non-bar plots, series whose values sum to a negative total (storage charging, source input) are drawn first, then the rest, each group keeping its column order.                                                                              |
 | Sign-aware stacking | A series is classified by the sign of its total, not per time step. Positive series stack upward from 0 and negative series stack downward from 0. A positive series that is 0 at a time step (PV at night) stays in place as a zero-width band. |
 | Series colors       | Both backends use the same colors from the palette given by [`load_palette`](@ref), continuing the color cycle past series already on the plot.                                                                                                  |
-| Reserve stacks      | [`plot_fuel`](@ref) with `service` draws the same fuel categories, values and colors on both backends.                                                                                                                                           |
+| Reserve stacks      | [`plot_reserve`](@ref) draws the same fuel categories, values, colors and requirement line on both backends.                                                                                                                                     |
 
 ## Differences between backends
 

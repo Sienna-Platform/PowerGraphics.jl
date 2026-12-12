@@ -7,6 +7,7 @@ export plot_demand, plot_demand!
 export plot_dataframe, plot_dataframe!
 export plot_results, plot_results!
 export plot_fuel, plot_fuel!
+export plot_reserve, plot_reserve!
 export report
 export save_plot
 export label_component, label_variable, label_acronym, label_first_word

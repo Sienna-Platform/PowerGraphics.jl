@@ -775,10 +775,6 @@ Defaults to `stack = true`.
 - `curtailment::Bool = true`: include curtailment in the stack
 - `storage::Bool = true`: include storage components as `"<category> In"`/`"<category> Out"` traces
 - `sources::Bool = true`: include source components as `"<category> In"`/`"<category> Out"` traces
-- `service::Union{`[`PowerSystems.Service`](@extref)`, String}`: a reserve product, or its
-  name, from [`PowerAnalytics.get_reserve_services`](@extref PowerAnalytics Public-API-Reference)`(result)`;
-  stacks its reserve provision by fuel category instead of energy (`load`, `curtailment`
-  and `slacks` do not apply)
 - `initial_time::Dates.DateTime`: start time other than the results initial time
 - `horizon::Union{Int, Dates.Period}`: number of time periods to plot from `initial_time`;
   a `Dates.Period` is converted using the time-axis resolution
@@ -790,7 +786,7 @@ Defaults to `stack = true`.
 - `auto_units::Bool = true`: auto-select MW/GW/TW from peak stacked total
 - `power_scale`: explicit divisor applied to plotted values (disables auto units)
 - `y_label`: explicit y-axis label
-- `title::String = "Fuel"`: plot title; defaults to the service name when `service` is set
+- `title::String = "Fuel"`: plot title
 - [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
 - `backend::PlottingBackend = CairoMakieBackend()`: [`CairoMakieBackend`](@ref)`()` or
   [`PlotlyLightBackend`](@ref)`()`; the matching package must be loaded
@@ -801,7 +797,8 @@ res = solve_op_problem!(OpProblem)
 plot = plot_fuel(res)
 ```
 
-See also [`plot_fuel!`](@ref), [`plot_demand`](@ref), [`plot_results`](@ref).
+See also [`plot_fuel!`](@ref), [`plot_reserve`](@ref), [`plot_demand`](@ref),
+[`plot_results`](@ref).
 """
 function plot_fuel(
     result::IS.Results;
@@ -1128,20 +1125,23 @@ function _fuel_data(result::IS.Results, palette_categories::Vector{String}; kwar
 end
 
 """
-Reserve provision of `service` by fuel category, in the layout of `_fuel_data`.
-Only devices contributing to `service` are included; storage and sources
-contribute a single "<category>" column.
+Reserve provision summed over `services` by fuel category, in the layout of
+`_fuel_data`. Only devices contributing to one of `services` are included;
+storage and sources contribute a single "<category>" column.
 """
-function _service_fuel_data(
+function _reserve_data(
     result::IS.Results,
-    service::PSY.Service,
+    services::Vector{<:PSY.Service},
     palette_categories::Vector{String};
     kwargs...,
 )
     sys = _results_system(result)
-    contributing = Set(PSY.get_contributing_devices(sys, service))
+    contributing = Set{PSY.Device}()
+    for service in services
+        union!(contributing, PSY.get_contributing_devices(sys, service))
+    end
     pool = filter!(in(contributing), _kwargs_pool(result, kwargs))
-    provision = ((PA.Metrics.make_calc_reserve_provision(service), 1.0),)
+    provision = [(PA.Metrics.make_calc_reserve_provision(s), 1.0) for s in services]
     acc = _FuelAccumulator(_time_window_kwargs(kwargs))
     for (category, comps) in _components_by_category(result, pool, kwargs),
         comp in comps
@@ -1151,7 +1151,7 @@ function _service_fuel_data(
 
     isempty(acc.cols) && throw(
         ErrorException(
-            "No reserve provision found for \"$(PSY.get_name(service))\" in the results",
+            "No reserve provision found for $(_join_service_names(services)) in the results",
         ),
     )
     return _stack_frame(acc, palette_categories)
@@ -1178,7 +1178,7 @@ function _select_service(available::AbstractVector, service)
             ArgumentError(
                 "No reserve results for service \"$(_service_label(service))\"; " *
                 "reserve products in the results: " *
-                "$(isempty(available) ? "none" : join(PSY.get_name.(available), ", "))",
+                "$(isempty(available) ? "none" : _join_service_names(available))",
             ),
         )
     end
@@ -1191,53 +1191,71 @@ function _select_service(available::AbstractVector, service)
     return only(matches)
 end
 
-# The `service` key word of `plot_fuel`, resolved to the results system's
-# reserve product.
-_resolve_service(::IS.Results, ::Nothing) = nothing
-_resolve_service(result::IS.Results, service::Union{PSY.Service, AbstractString}) =
-    _select_service(PA.get_reserve_services(result), service)
+# What a stacked fuel-category plot shows: the stack, its default title, and the
+# overlay line drawn over it with the key word that toggles that line.
+struct _FuelStack end
+struct _ReserveStack{S <: PSY.Service}
+    services::Vector{S}
+end
 
-# The energy fuel stack, or one reserve product's provision stacked by fuel.
-_fuel_stack(result::IS.Results, ::Nothing, palette_categories; kwargs...) =
+_stack_data(::_FuelStack, result::IS.Results, palette_categories; kwargs...) =
     _fuel_data(result, palette_categories; kwargs...)
-_fuel_stack(result::IS.Results, service::PSY.Service, palette_categories; kwargs...) =
-    _service_fuel_data(result, service, palette_categories; kwargs...)
+_stack_data(s::_ReserveStack, result::IS.Results, palette_categories; kwargs...) =
+    _reserve_data(result, s.services, palette_categories; kwargs...)
 
-_fuel_title(::Nothing) = "Fuel"
-_fuel_title(service::PSY.Service) = PSY.get_name(service)
+_stack_title(::_FuelStack) = "Fuel"
+_stack_title(s::_ReserveStack) = _join_service_names(s.services, " + ")
 
-# Reserve provision has no demand to compare against.
-_draws_load(::Nothing, load::Bool) = load
-_draws_load(::PSY.Service, ::Bool) = false
+_overlay_keyword(::_FuelStack) = :load
+_overlay_keyword(::_ReserveStack) = :requirement
 
-function _plot_fuel!(p, result::IS.Results, backend; kwargs...)
+# The load line is end-use demand only; storage charging is its own band.
+_plot_overlay!(p, ::_FuelStack, result::IS.Results, backend; kwargs...) =
+    _plot_demand!(p, result, backend; kwargs...)
+
+function _plot_overlay!(
+    p,
+    s::_ReserveStack,
+    result::IS.Results,
+    backend;
+    filter_func = nothing,
+    kwargs...,
+)
+    requirement = _reserve_requirement(result, s.services; kwargs...)
+    isnothing(requirement) && return p
+    df, time = requirement
+    return _plot_dataframe!(p, df, time, backend; kwargs...)
+end
+
+# Stacked fuel categories of `kind` with its dashed black overlay line.
+function _plot_stack_with_overlay!(p, kind, result::IS.Results, backend; kwargs...)
     set_display = get(kwargs, :set_display, true)
-    service = _resolve_service(result, get(kwargs, :service, nothing))
-    load = _draws_load(service, get(kwargs, :load, true))
-    title = _resolve_title(kwargs, _fuel_title(service))
+    overlay = get(kwargs, _overlay_keyword(kind), true)
+    title = _resolve_title(kwargs, _stack_title(kind))
     stack = get(kwargs, :stack, true)
     palette = get(kwargs, :palette, PALETTE)
     save_file = _resolve_save_file(backend, title, kwargs)
     kwargs = Dict{Symbol, Any}(
-        (k, v) for (k, v) in kwargs if k ∉ [:title, :save, :set_display, :service]
+        (k, v) for
+        (k, v) in kwargs if k ∉ [:title, :save, :set_display, _overlay_keyword(kind)]
     )
     kwargs[:resolution] = get(() -> _plot_resolution(result), kwargs, :resolution)
 
-    fuel_agg, fuel_time =
-        _fuel_stack(result, service, get_palette_category(palette); kwargs...)
+    stack_agg, stack_time =
+        _stack_data(kind, result, get_palette_category(palette); kwargs...)
 
     filter_func = get(kwargs, :filter_func, PSY.get_available)
     kwargs = popkwargs(kwargs, :filter_func)
 
-    y_label, power_scale = _resolve_power_units(fuel_agg, kwargs)
+    y_label, power_scale = _resolve_power_units(stack_agg, kwargs)
     kwargs = popkwargs(popkwargs(popkwargs(kwargs, :y_label), :power_scale), :auto_units)
 
     seriescolor =
-        get(kwargs, :seriescolor, match_fuel_colors(fuel_agg, backend; palette = palette))
+        get(kwargs, :seriescolor, match_fuel_colors(stack_agg, backend; palette = palette))
     p = _plot_dataframe!(
         p,
-        fuel_agg,
-        fuel_time,
+        stack_agg,
+        stack_time,
         backend;
         stack = stack,
         seriescolor = seriescolor,
@@ -1254,10 +1272,10 @@ function _plot_fuel!(p, result::IS.Results, backend; kwargs...)
     kwargs[:linewidth] = get(kwargs, :linewidth, 3)
     kwargs[:filter_func] = filter_func
 
-    if load
-        # The load line is end-use demand only; storage charging is its own band.
-        p = _plot_demand!(
+    if overlay
+        p = _plot_overlay!(
             p,
+            kind,
             result,
             backend;
             nofill = true,
@@ -1278,6 +1296,9 @@ function _plot_fuel!(p, result::IS.Results, backend; kwargs...)
     return p
 end
 
+_plot_fuel!(p, result::IS.Results, backend; kwargs...) =
+    _plot_stack_with_overlay!(p, _FuelStack(), result, backend; kwargs...)
+
 """
 Plot stacked generation by fuel type onto an existing plot handle.
 
@@ -1295,10 +1316,6 @@ Defaults to `stack = true`.
 - `curtailment::Bool = true`: include curtailment in the stack
 - `storage::Bool = true`: include storage components as `"<category> In"`/`"<category> Out"` traces
 - `sources::Bool = true`: include source components as `"<category> In"`/`"<category> Out"` traces
-- `service::Union{`[`PowerSystems.Service`](@extref)`, String}`: a reserve product, or its
-  name, from [`PowerAnalytics.get_reserve_services`](@extref PowerAnalytics Public-API-Reference)`(result)`;
-  stacks its reserve provision by fuel category instead of energy (`load`, `curtailment`
-  and `slacks` do not apply)
 - `initial_time::Dates.DateTime`: start time other than the results initial time
 - `horizon::Union{Int, Dates.Period}`: number of time periods to plot from `initial_time`;
   a `Dates.Period` is converted using the time-axis resolution
@@ -1310,7 +1327,7 @@ Defaults to `stack = true`.
 - `auto_units::Bool = true`: auto-select MW/GW/TW from peak stacked total
 - `power_scale`: explicit divisor applied to plotted values (disables auto units)
 - `y_label`: explicit y-axis label
-- `title::String = "Fuel"`: plot title; defaults to the service name when `service` is set
+- `title::String = "Fuel"`: plot title
 - [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
 - `backend::PlottingBackend = CairoMakieBackend()`: [`CairoMakieBackend`](@ref)`()` or
   [`PlotlyLightBackend`](@ref)`()`; the matching package must be loaded
@@ -1324,6 +1341,167 @@ function plot_fuel!(
     kwargs...,
 )
     return _plot_fuel!(p, result, backend; kwargs...)
+end
+
+################################# Plotting Reserve Provision ##############################
+# Reserve products in the results matching `services`, which is a service, its
+# name, a vector of those, or a service type.
+_resolve_services(result::IS.Results, service::Union{PSY.Service, AbstractString}) =
+    [_select_service(PA.get_reserve_services(result), service)]
+
+function _resolve_services(result::IS.Results, services::AbstractVector)
+    isempty(services) && throw(ArgumentError("No reserve services given"))
+    available = PA.get_reserve_services(result)
+    return unique!([_select_service(available, s) for s in services])
+end
+
+function _resolve_services(result::IS.Results, ::Type{T}) where {T <: PSY.Service}
+    available = PA.get_reserve_services(result)
+    of_type = Set(PSY.get_components(T, _results_system(result)))
+    services = filter(in(of_type), available)
+    isempty(services) && throw(
+        ArgumentError(
+            "No reserve results for services of type $T; reserve products in the " *
+            "results: $(isempty(available) ? "none" : _join_service_names(available))",
+        ),
+    )
+    return services
+end
+
+# Summing provision of different products (or directions) is meaningless, so a
+# plot covers services of one concrete type.
+function _check_reserve_services(services::Vector{<:PSY.Service})
+    types = unique(typeof.(services))
+    length(types) == 1 || throw(
+        ArgumentError(
+            "Reserve services must share one concrete type to be summed; got " *
+            join(string.(types), ", "),
+        ),
+    )
+    return services
+end
+
+_join_service_names(services::AbstractVector, separator::String = ", ") =
+    join(PSY.get_name.(services), separator)
+
+# Column name of the requirement line.
+const _REQUIREMENT_COLUMN = "Requirement"
+
+# Summed requirement of `services` as a single-column DataFrame and its time
+# axis, or `nothing` (with a warning) if the results do not store it.
+function _reserve_requirement(
+    result::IS.Results,
+    services::Vector{<:PSY.Service};
+    kwargs...,
+)
+    selector = PSY.make_selector(in(Set(services)), typeof(first(services)); groupby = :all)
+    r = _try_selector_metric(
+        PA.Metrics.calc_reserve_requirement,
+        result,
+        selector;
+        kwargs...,
+    )
+    if isnothing(r)
+        @warn "No reserve requirement for $(_join_service_names(services)) in the " *
+              "results; plotting the provision only"
+        return nothing
+    end
+    time, vals = r
+    return (DataFrames.DataFrame(_REQUIREMENT_COLUMN => vals), time)
+end
+
+function _plot_reserve!(p, result::IS.Results, services, backend; kwargs...)
+    resolved = _check_reserve_services(_resolve_services(result, services))
+    return _plot_stack_with_overlay!(
+        p,
+        _ReserveStack(resolved),
+        result,
+        backend;
+        kwargs...,
+    )
+end
+
+"""
+Plot stacked reserve provision by fuel type, with the reserve requirement as a line.
+
+With several services, the provision and the requirement are summed across them; the
+services must share one concrete type.
+Defaults to `stack = true`.
+
+# Arguments
+- `result`: an [`InfrastructureSystems.Results`](@extref) object (e.g.
+  [`PowerSimulations.SimulationProblemResults`](@extref))
+- `services`: a reserve product ([`PowerSystems.Service`](@extref)) or its name, a vector
+  of those, or a service type; products come from
+  [`PowerAnalytics.get_reserve_services`](@extref PowerAnalytics Public-API-Reference)`(result)`
+  and must share one concrete type
+
+# Keyword Arguments
+- `generator_mapping_file`: path to YAML defining generator category by fuel and prime mover
+- `requirement::Bool = true`: overlay the requirement line from
+  `PowerAnalytics.Metrics.calc_reserve_requirement`
+- `storage::Bool = true`: include contributing storage components
+- `sources::Bool = true`: include contributing source components
+- `initial_time::Dates.DateTime`: start time other than the results initial time
+- `horizon::Union{Int, Dates.Period}`: number of time periods to plot from `initial_time`;
+  a `Dates.Period` is converted using the time-axis resolution
+- `resolution::Dates.Period`: time step used when a single time step is plotted; defaults to
+  the resolution of the results
+- `filter_func::Function`: filter components included in the plot
+- `palette`: color palette from [`load_palette`](@ref)
+- `auto_units::Bool = true`: auto-select MW/GW/TW from peak stacked total
+- `power_scale`: explicit divisor applied to plotted values (disables auto units)
+- `y_label`: explicit y-axis label
+- `title::String`: plot title; defaults to the service names
+- [Plot styling keywords](@ref plot-style-keywords): shared options (`stack`, `bar`, `title`, …)
+- `backend::PlottingBackend = CairoMakieBackend()`: [`CairoMakieBackend`](@ref)`()` or
+  [`PlotlyLightBackend`](@ref)`()`; the matching package must be loaded
+
+# Example
+```julia
+plot = plot_reserve(res, "REG1")
+plot = plot_reserve(res, VariableReserve{ReserveUp})
+```
+
+See also [`plot_reserve!`](@ref), [`plot_fuel`](@ref).
+"""
+function plot_reserve(
+    result::IS.Results,
+    services;
+    backend::PlottingBackend = CairoMakieBackend(),
+    kwargs...,
+)
+    return plot_reserve!(
+        _empty_plot(backend),
+        result,
+        services;
+        backend = backend,
+        kwargs...,
+    )
+end
+
+"""
+Plot stacked reserve provision by fuel type, with the reserve requirement as a line, onto
+an existing plot handle.
+
+# Arguments
+- `p`: existing plot handle from a previous PowerGraphics plot call (e.g. [`plot_reserve`](@ref))
+- `result`: an [`InfrastructureSystems.Results`](@extref) object
+- `services`: as in [`plot_reserve`](@ref)
+
+# Keyword Arguments
+As in [`plot_reserve`](@ref).
+
+See also [`plot_reserve`](@ref).
+"""
+function plot_reserve!(
+    p,
+    result::IS.Results,
+    services;
+    backend::PlottingBackend = CairoMakieBackend(),
+    kwargs...,
+)
+    return _plot_reserve!(p, result, services, backend; kwargs...)
 end
 
 """

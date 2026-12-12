@@ -19,6 +19,7 @@ Typical entry points:
     or a [`PowerSystems.System`](@extref)
   - [`plot_results`](@ref) — a dictionary of named time-series tables
   - [`plot_fuel`](@ref) — stacked generation by fuel with an optional load overlay
+  - [`plot_reserve`](@ref) — stacked reserve provision by fuel with a requirement overlay
   - [`plot_dataframe`](@ref) — any time-indexed [`DataFrames.DataFrame`](@extref)
 
 Plots use [CairoMakie](https://docs.makie.org/stable/) by default or

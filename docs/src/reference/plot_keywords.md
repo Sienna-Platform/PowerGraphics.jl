@@ -2,7 +2,7 @@
 
 These keyword arguments are accepted by the CairoMakie and PlotlyLight plot
 functions ([`plot_dataframe`](@ref), [`plot_results`](@ref), [`plot_demand`](@ref),
-[`plot_fuel`](@ref), and their `!` forms) with either `backend`.
+[`plot_fuel`](@ref), [`plot_reserve`](@ref), and their `!` forms) with either `backend`.
 Function-specific keywords are documented on each method in the
 [Public API](@ref api).
 
