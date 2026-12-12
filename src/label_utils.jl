@@ -13,21 +13,23 @@ acronym while keeping the full component name. Related helpers:
 # When does this fire?
 
 `label_fn` runs on the column names of the dataframe that is actually plotted.
-For [`plot_powerdata`](@ref) / [`plot_results`](@ref) / [`plot_fuel`](@ref), the
-default `combine_categories = true` aggregates first — the resulting columns are
-bare category names (e.g. `"HydroDispatch"`, `"Natural Gas"`) without the `__`
+[`plot_fuel`](@ref), and [`plot_results`](@ref) with the default
+`combine_categories = true`, aggregate first — the resulting columns are bare
+category names (e.g. `"HydroDispatch"`, `"Natural Gas"`) without the `__`
 separator, so [`label_short`](@ref) is a no-op on them. To see shortening in
-action, pass `combine_categories = false` so the raw `Variable__Component` labels
-reach `label_fn`.
+action, pass `combine_categories = false` to [`plot_results`](@ref) so the raw
+`"<entry>__<column>"` labels reach `label_fn`.
 
 # Usage
 
 ```julia
-plot_powerdata(gen; combine_categories = false)                                # default: "APV: HydroDispatch"
-plot_powerdata(gen; combine_categories = false, label_fn = label_component)    # "HydroDispatch"
-plot_powerdata(gen; combine_categories = false, label_fn = label_acronym)      # "APV__HD"
-plot_powerdata(gen; combine_categories = false, label_fn = label_truncate(20)) # truncate to 20 chars
-plot_powerdata(gen; combine_categories = false, label_fn = s -> s)             # original full labels
+# `df` has a `DateTime` column and a `HydroDispatch` column.
+results = Dict("ActivePowerVariable" => df)
+plot_results(results; combine_categories = false)                                # default: "APV: HydroDispatch"
+plot_results(results; combine_categories = false, label_fn = label_component)    # "HydroDispatch"
+plot_results(results; combine_categories = false, label_fn = label_acronym)      # "APV__HD"
+plot_results(results; combine_categories = false, label_fn = label_truncate(20)) # "ActivePowerVariable_…"
+plot_results(results; combine_categories = false, label_fn = s -> s)             # "ActivePowerVariable__HydroDispatch"
 ```
 """
 
@@ -124,11 +126,11 @@ Can be composed with other label functions such as [`label_short`](@ref).
 
 # Example
 ```julia
-plot_powerdata(gen; label_fn = label_truncate(20))
+plot_results(res; label_fn = label_truncate(20))
 # "ActivePowerVariable…"
 
 # Compose with label_short:
-plot_powerdata(gen; label_fn = s -> label_truncate(15)(label_short(s)))
+plot_results(res; label_fn = s -> label_truncate(15)(label_short(s)))
 ```
 """
 function label_truncate(n::Int)

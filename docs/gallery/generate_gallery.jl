@@ -7,6 +7,7 @@
 # used by PowerGraphics tests) so formulations stay maintainable.
 
 using CairoMakie
+using DataFrames
 using HiGHS
 using HydroPowerSimulations
 using PowerAnalytics
@@ -67,6 +68,7 @@ _save(p, "demand_stack")
 result_dir = mktempdir()
 results_uc, _ = run_test_sim(result_dir, "gallery_sim")
 gen = PA.get_generation_data(results_uc)
+results = Dict{String, DataFrame}(string(k) => v for (k, v) in gen.data)
 
 @info "Fuel"
 _save(
@@ -79,10 +81,10 @@ _save(
     "fuel",
 )
 
-@info "PowerData line / stack / stair / bar / bar+stack"
+@info "Results line / stack / stair / bar / bar+stack"
 _save(
-    plot_powerdata(
-        gen;
+    plot_results(
+        results;
         set_display = false,
         title = "powerdata_line",
         label_fn = label_component,
@@ -91,8 +93,8 @@ _save(
     "powerdata_line",
 )
 _save(
-    plot_powerdata(
-        gen;
+    plot_results(
+        results;
         set_display = false,
         title = "powerdata_stack",
         stack = true,
@@ -102,8 +104,8 @@ _save(
     "powerdata_stack",
 )
 _save(
-    plot_powerdata(
-        gen;
+    plot_results(
+        results;
         set_display = false,
         title = "powerdata_stair",
         stair = true,
@@ -113,8 +115,8 @@ _save(
     "powerdata_stair",
 )
 _save(
-    plot_powerdata(
-        gen;
+    plot_results(
+        results;
         set_display = false,
         title = "powerdata_bar",
         bar = true,
@@ -124,8 +126,8 @@ _save(
     "powerdata_bar",
 )
 _save(
-    plot_powerdata(
-        gen;
+    plot_results(
+        results;
         set_display = false,
         title = "powerdata_bar_stack",
         bar = true,

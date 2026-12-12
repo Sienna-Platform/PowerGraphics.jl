@@ -38,10 +38,10 @@ Fuel
 <div class="pg-gallery-card">
 ```
 
-[![Lines](../assets/gallery/powerdata_line.png)](@ref plot_powerdata)
+[![Lines](../assets/gallery/powerdata_line.png)](@ref plot_results)
 
 Lines
-`plot_powerdata(gen; label_fn=label_component)`
+`plot_results(results; label_fn=label_component)`
 
 ```@raw html
 </div>
@@ -51,10 +51,10 @@ Lines
 <div class="pg-gallery-card">
 ```
 
-[![Stack](../assets/gallery/powerdata_stack.png)](@ref plot_powerdata)
+[![Stack](../assets/gallery/powerdata_stack.png)](@ref plot_results)
 
 Stack
-`plot_powerdata(gen; stack=true, label_fn=label_component)`
+`plot_results(results; stack=true, label_fn=label_component)`
 
 ```@raw html
 </div>
@@ -64,10 +64,10 @@ Stack
 <div class="pg-gallery-card">
 ```
 
-[![Stair](../assets/gallery/powerdata_stair.png)](@ref plot_powerdata)
+[![Stair](../assets/gallery/powerdata_stair.png)](@ref plot_results)
 
 Stair
-`plot_powerdata(gen; stair=true, label_fn=label_component)`
+`plot_results(results; stair=true, label_fn=label_component)`
 
 ```@raw html
 </div>
@@ -77,10 +77,10 @@ Stair
 <div class="pg-gallery-card">
 ```
 
-[![Bar](../assets/gallery/powerdata_bar.png)](@ref plot_powerdata)
+[![Bar](../assets/gallery/powerdata_bar.png)](@ref plot_results)
 
 Bar
-`plot_powerdata(gen; bar=true, label_fn=label_component)`
+`plot_results(results; bar=true, label_fn=label_component)`
 
 ```@raw html
 </div>
@@ -90,10 +90,10 @@ Bar
 <div class="pg-gallery-card">
 ```
 
-[![Stacked bar](../assets/gallery/powerdata_bar_stack.png)](@ref plot_powerdata)
+[![Stacked bar](../assets/gallery/powerdata_bar_stack.png)](@ref plot_results)
 
 Stacked bar
-`plot_powerdata(gen; bar=true, stack=true, label_fn=label_component)`
+`plot_results(results; bar=true, stack=true, label_fn=label_component)`
 
 ```@raw html
 </div>

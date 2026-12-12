@@ -31,6 +31,7 @@ pages = OrderedDict(
         "Gallery"=>"gallery/index.md",
         "Plot styling keywords"=>"reference/plot_keywords.md",
         "Public API"=>"reference/public.md",
+        "Backend Differences"=>"reference/backend_differences.md",
         "Developers"=>[
             "Developer Guidelines"=>"reference/developer_guidelines.md",
             "Internals"=>"reference/internal.md",
